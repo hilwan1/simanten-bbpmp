@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\Log;
 
 class ProfileController extends Controller
 {
+    private function isAdminSession(): bool
+    {
+        return session('is_admin') === true;
+    }
+
     /**
      * Get user ID dari session
      */
@@ -25,6 +30,10 @@ class ProfileController extends Controller
     public function index()
     {
         try {
+            if ($this->isAdminSession()) {
+                return redirect()->route('admin.dashboard');
+            }
+
             $userId = $this->getUserId();
             
             if (!$userId) {
@@ -83,6 +92,13 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         try {
+            if ($this->isAdminSession()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Halaman profil tidak tersedia untuk akun admin.'
+                ], 403);
+            }
+
             $userId = $this->getUserId();
             
             // Log untuk debugging
@@ -202,6 +218,13 @@ class ProfileController extends Controller
     public function updatePassword(Request $request)
     {
         try {
+            if ($this->isAdminSession()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Halaman profil tidak tersedia untuk akun admin.'
+                ], 403);
+            }
+
             $userId = $this->getUserId();
 
             Log::info('Password update attempt', [
@@ -286,6 +309,13 @@ class ProfileController extends Controller
     public function getInitialApi()
     {
         try {
+            if ($this->isAdminSession()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Halaman profil tidak tersedia untuk akun admin.'
+                ], 403);
+            }
+
             $userId = $this->getUserId();
 
             if (!$userId) {

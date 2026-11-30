@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Permintaan;
 use App\Models\Barang;
+use App\Models\Kendaraan;
 use Illuminate\Support\ServiceProvider;
 use App\Models\Kategori;
 use Illuminate\Support\Facades\URL;
@@ -29,6 +30,7 @@ public function boot()
     Permintaan::whereIn('status', ['diterima', 'diinput', 'ditolak'])->count()
 );
         $view->with('countBarang', Barang::count());
+        $view->with('countKendaraan', Kendaraan::count());
         $view->with('kategori', Kategori::all());
     });
 

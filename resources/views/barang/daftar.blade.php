@@ -38,11 +38,6 @@
                             <i class="fas fa-plus mr-2"></i>
                             Buat Permintaan Baru
                         </a>
-                        <a href="{{ route('permintaan.status') }}" 
-                           class="inline-flex items-center px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition duration-200">
-                            <i class="fas fa-clock mr-2"></i>
-                            Status Permintaan
-                        </a>
                     </div>
                 </div>
             </div>

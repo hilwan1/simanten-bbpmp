@@ -3,198 +3,87 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Admin\KendaraanService;
+use App\Services\Admin\SupirService;
 use Illuminate\Http\Request;
-use App\Models\Kendaraan;
-use App\Models\JenisKendaraan;
-use App\Models\Supir;
 
 class KendaraanAdminController extends Controller
 {
-    /**
-     * Tampilkan halaman Data Kendaraan atau Data Supir
-     */
-    public function index(Request $request)
-    {
-        // ===============================
-        // CHECK VIEW MODE (KENDARAAN ATAU SUPIR)
-        // ===============================
-        $viewMode = $request->get('view', 'kendaraan'); // default ke kendaraan
-        
-        if ($viewMode === 'supir') {
-            // ===============================
-            // TAMPILAN DAFTAR SUPIR
-            // ===============================
-            $query = Supir::query();
-            
-            // Search supir berdasarkan nama atau ID
-            if ($request->filled('search')) {
-                $search = $request->search;
-                $query->where(function ($q) use ($search) {
-                    $q->where('nama_supir', 'like', "%{$search}%")
-                      ->orWhere('id_supir', 'like', "%{$search}%");
-                });
-            }
-            
-            // Pagination untuk supir
-            $supir = $query->orderBy('nama_supir')->paginate(10);
-            
-            // Ambil jenis kendaraan untuk filter (jika masih diperlukan di view)
-            $jenisKendaraan = JenisKendaraan::orderBy('nama_jenis')->get();
-            
-            return view('admin.datakendaraan', compact(
-                'supir',
-                'jenisKendaraan',
-                'viewMode'
-            ));
-            
-        } else {
-            // ===============================
-            // TAMPILAN DAFTAR KENDARAAN (DEFAULT)
-            // ===============================
-            $query = Kendaraan::with('jenis');
-
-            // SEARCH: nama kendaraan / plat
-            if ($request->filled('search')) {
-                $search = $request->search;
-
-                $query->where(function ($q) use ($search) {
-                    $q->where('nama_kendaraan', 'like', "%{$search}%")
-                    ->orWhere('plat_nomor', 'like', "%{$search}%");
-                });
-            }
-
-            // FILTER: jenis kendaraan (ID)
-            if ($request->filled('jenis')) {
-                $query->where('id_jenis', $request->jenis);
-            }
-
-            // Pagination
-            $kendaraan = $query
-                ->orderBy('nama_kendaraan')
-                ->paginate(10)
-                ->withQueryString();
-
-            // Ambil jenis kendaraan untuk filter
-            $jenisKendaraan = JenisKendaraan::orderBy('nama_jenis')->get();
-
-            return view('admin.datakendaraan', compact(
-                'kendaraan',
-                'jenisKendaraan',
-                'viewMode'
-            ));
-        }
+    public function __construct(
+        private KendaraanService $kendaraanService,
+        private SupirService $supirService,
+    ) {
     }
 
-    /**
-     * Simpan data kendaraan baru atau supir baru
-     */
+    public function index(Request $request)
+    {
+        $viewMode = $request->get('view', 'kendaraan');
+        $jenisKendaraan = $this->kendaraanService->getJenisList();
+        $search = $request->input('search');
+
+        if ($viewMode === 'supir') {
+            $supir = $this->supirService->paginate($search);
+
+            return view('admin.datakendaraan', compact('supir', 'jenisKendaraan', 'viewMode'));
+        }
+
+        $kendaraan = $this->kendaraanService->paginate($search, $request->input('jenis'));
+
+        return view('admin.datakendaraan', compact('kendaraan', 'jenisKendaraan', 'viewMode'));
+    }
+
     public function store(Request $request)
     {
-        // ===============================
-        // CEK JIKA MENYIMPAN SUPIR BARU
-        // ===============================
-        if ($request->has('type') && $request->type === 'supir') {
-            $request->validate([
+        $isSupir = $request->input('type') === 'supir';
+
+        if ($isSupir) {
+            $validated = $request->validate([
                 'id_supir' => 'required|string|max:20|unique:supir,id_supir',
                 'nama_supir' => 'required|string|max:100',
             ]);
-            
+
             try {
-                Supir::create([
-                    'id_supir' => $request->id_supir,
-                    'nama_supir' => $request->nama_supir,
-                ]);
-                
-                if ($request->ajax() || $request->wantsJson()) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'Supir berhasil ditambahkan'
-                    ]);
-                }
-                
-                return redirect()
-                    ->route('admin.kendaraan.index', ['view' => 'supir'])
-                    ->with('success', 'Supir berhasil ditambahkan');
-                    
+                $this->supirService->create($validated);
+
+                return $this->respondSuccess($request, 'Supir berhasil ditambahkan', 'admin.kendaraan.index', ['view' => 'supir']);
             } catch (\Exception $e) {
-                if ($request->ajax() || $request->wantsJson()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Gagal menambahkan supir: ' . $e->getMessage()
-                    ], 422);
-                }
-                
-                return redirect()->back()
-                    ->withInput()
-                    ->withErrors(['error' => 'Gagal menambahkan supir: ' . $e->getMessage()]);
+                return $this->respondError($request, 'Gagal menambahkan supir: ' . $e->getMessage());
             }
         }
-        
-        // ===============================
-        // SIMPAN KENDARAAN BARU (DEFAULT)
-        // ===============================
-        $request->validate([
+
+        $validated = $request->validate([
             'nama_kendaraan' => 'required|string|max:100',
-            'plat_nomor'     => 'required|string|max:20|unique:kendaraan,plat_nomor',
-            'id_jenis'       => 'required|exists:jenis_kendaraan,id_jenis',
-            'status'         => 'required|boolean',
+            'plat_nomor' => 'required|string|max:20|unique:kendaraan,plat_nomor',
+            'id_jenis' => 'required|exists:jenis_kendaraan,id_jenis',
+            'status' => 'required|boolean',
         ]);
 
         try {
-            Kendaraan::create([
-                'nama_kendaraan' => $request->nama_kendaraan,
-                'plat_nomor'     => $request->plat_nomor,
-                'id_jenis'       => $request->id_jenis,
-                'status'         => $request->status,
-            ]);
+            $this->kendaraanService->create($validated);
 
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Kendaraan berhasil ditambahkan'
-                ]);
-            }
-
-            return redirect()
-                ->route('admin.kendaraan.index')
-                ->with('success', 'Kendaraan berhasil ditambahkan');
-                
+            return $this->respondSuccess($request, 'Kendaraan berhasil ditambahkan', 'admin.kendaraan.index');
         } catch (\Exception $e) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal menambahkan kendaraan: ' . $e->getMessage()
-                ], 422);
-            }
-            
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['error' => 'Gagal menambahkan kendaraan: ' . $e->getMessage()]);
+            return $this->respondError($request, 'Gagal menambahkan kendaraan: ' . $e->getMessage());
         }
     }
 
-    /**
-     * Tampilkan form edit kendaraan atau supir (untuk AJAX)
-     */
     public function edit($id)
     {
         try {
-            // Cek apakah ini request untuk edit supir
-            if (request()->has('type') && request()->type === 'supir') {
-                $supir = Supir::findOrFail($id);
-                
+            if (request()->input('type') === 'supir') {
+                $supir = $this->supirService->findOrFail((string) $id);
+
                 return response()->json([
                     'success' => true,
                     'data' => [
                         'id_supir' => $supir->id_supir,
-                        'nama_supir' => $supir->nama_supir
-                    ]
+                        'nama_supir' => $supir->nama_supir,
+                    ],
                 ]);
             }
-            
-            // Default: edit kendaraan
-            $kendaraan = Kendaraan::with('jenis')->findOrFail($id);
-            
+
+            $kendaraan = $this->kendaraanService->findWithJenis($id);
+
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -203,254 +92,162 @@ class KendaraanAdminController extends Controller
                     'plat_nomor' => $kendaraan->plat_nomor,
                     'id_jenis' => $kendaraan->id_jenis,
                     'status' => $kendaraan->status,
-                    'nama_jenis' => $kendaraan->jenis->nama_jenis ?? null
-                ]
+                    'nama_jenis' => $kendaraan->jenis->nama_jenis ?? null,
+                ],
             ]);
-            
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Data tidak ditemukan: ' . $e->getMessage()
+                'message' => 'Data tidak ditemukan: ' . $e->getMessage(),
             ], 404);
         }
     }
 
-    /**
-     * Update data kendaraan atau supir
-     */
     public function update(Request $request, $id)
     {
         try {
-            // ===============================
-            // CEK JIKA UPDATE SUPIR
-            // ===============================
-            if ($request->has('type') && $request->type === 'supir') {
+            if ($request->input('type') === 'supir') {
                 $validated = $request->validate([
                     'id_supir' => 'required|string|max:20|unique:supir,id_supir,' . $id . ',id_supir',
                     'nama_supir' => 'required|string|max:100',
                 ]);
-                
-                $supir = Supir::findOrFail($id);
-                $supir->update($validated);
-                
-                if ($request->ajax() || $request->wantsJson()) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'Data supir berhasil diperbarui'
-                    ]);
-                }
-                
-                return redirect()
-                    ->route('admin.kendaraan.index', ['view' => 'supir'])
-                    ->with('success', 'Data supir berhasil diperbarui');
+
+                $this->supirService->update((string) $id, $validated);
+
+                return $this->respondSuccess($request, 'Data supir berhasil diperbarui', 'admin.kendaraan.index', ['view' => 'supir']);
             }
-            
-            // ===============================
-            // UPDATE KENDARAAN (DEFAULT)
-            // ===============================
+
             $validated = $request->validate([
                 'nama_kendaraan' => 'required|string|max:100',
-                'plat_nomor'     => 'required|string|max:20|unique:kendaraan,plat_nomor,' . $id . ',id_kendaraan',
-                'id_jenis'       => 'required|exists:jenis_kendaraan,id_jenis',
-                'status'         => 'required|boolean',
+                'plat_nomor' => 'required|string|max:20|unique:kendaraan,plat_nomor,' . $id . ',id_kendaraan',
+                'id_jenis' => 'required|exists:jenis_kendaraan,id_jenis',
+                'status' => 'required|boolean',
             ]);
 
-            $kendaraan = Kendaraan::findOrFail($id);
-            $kendaraan->update($validated);
+            $kendaraan = $this->kendaraanService->update($id, $validated);
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Data kendaraan berhasil diperbarui',
-                    'data' => $kendaraan->load('jenis')
+                    'data' => $kendaraan,
                 ]);
             }
 
             return redirect()
                 ->route('admin.kendaraan.index')
                 ->with('success', 'Data kendaraan berhasil diperbarui');
-                
         } catch (\Exception $e) {
+            return $this->respondError($request, 'Gagal memperbarui data: ' . $e->getMessage());
+        }
+    }
+
+    public function destroy($id)
+    {
+        $request = request();
+        $isSupir = $request->input('type') === 'supir';
+
+        try {
+            if ($isSupir) {
+                $namaSupir = $this->supirService->delete((string) $id);
+
+                return $this->respondSuccess($request, "Supir '{$namaSupir}' berhasil dihapus", 'admin.kendaraan.index', ['view' => 'supir']);
+            }
+
+            $namaKendaraan = $this->kendaraanService->delete($id);
+
+            return $this->respondSuccess($request, "Kendaraan '{$namaKendaraan}' berhasil dihapus", 'admin.kendaraan.index');
+        } catch (\Exception $e) {
+            $errorMessage = str_contains($e->getMessage(), 'foreign key constraint')
+                ? 'Data tidak dapat dihapus karena masih digunakan di transaksi lain.'
+                : $e->getMessage();
+
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Gagal memperbarui data: ' . $e->getMessage()
+                    'message' => $errorMessage,
                 ], 422);
             }
-            
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['error' => 'Gagal memperbarui data: ' . $e->getMessage()]);
-        }
-    }
 
-    /**
-     * Hapus data kendaraan atau supir
-     */
-    public function destroy($id)
-    {
-        try {
-            // Cek apakah ini request untuk hapus supir
-            if (request()->has('type') && request()->type === 'supir') {
-                $supir = Supir::findOrFail($id);
-                $namaSupir = $supir->nama_supir;
-                $supir->delete();
-
-                if (request()->ajax() || request()->wantsJson()) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => "Supir '{$namaSupir}' berhasil dihapus"
-                    ]);
-                }
-
-                return redirect()
-                    ->route('admin.kendaraan.index', ['view' => 'supir'])
-                    ->with('success', "Supir '{$namaSupir}' berhasil dihapus");
-            }
-            
-            // Default: hapus kendaraan
-            $kendaraan = Kendaraan::findOrFail($id);
-            $namaKendaraan = $kendaraan->nama_kendaraan;
-            $kendaraan->delete();
-
-            if (request()->ajax() || request()->wantsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => "Kendaraan '{$namaKendaraan}' berhasil dihapus"
-                ]);
-            }
-
-            return redirect()
-                ->route('admin.kendaraan.index')
-                ->with('success', "Kendaraan '{$namaKendaraan}' berhasil dihapus");
-                
-        } catch (\Exception $e) {
-            // Cek jika ada constraint foreign key (relasi dengan tabel lain)
-            if (str_contains($e->getMessage(), 'foreign key constraint')) {
-                $errorMessage = 'Data tidak dapat dihapus karena masih digunakan di transaksi lain.';
-            } else {
-                $errorMessage = $e->getMessage();
-            }
-            
-            if (request()->ajax() || request()->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $errorMessage
-                ], 422);
-            }
-            
-            $redirectRoute = request()->has('type') && request()->type === 'supir' 
+            $redirectRoute = $isSupir
                 ? route('admin.kendaraan.index', ['view' => 'supir'])
                 : route('admin.kendaraan.index');
-                
-            return redirect($redirectRoute)
-                ->with('error', $errorMessage);
+
+            return redirect($redirectRoute)->with('error', $errorMessage);
         }
     }
 
-    /**
-     * API untuk mendapatkan data supir (optional, untuk autocomplete dll)
-     */
     public function getSupirList(Request $request)
     {
-        $query = Supir::query();
-        
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('nama_supir', 'like', "%{$search}%")
-                  ->orWhere('id_supir', 'like', "%{$search}%");
-            });
-        }
-        
-        $supir = $query->orderBy('nama_supir')->limit(20)->get();
-        
         return response()->json([
             'success' => true,
-            'data' => $supir
+            'data' => $this->supirService->list($request->input('search')),
         ]);
     }
 
-    /**
-     * API untuk mendapatkan data kendaraan (optional, untuk autocomplete dll)
-     */
     public function getKendaraanList(Request $request)
     {
-        $query = Kendaraan::with('jenis');
-        
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('nama_kendaraan', 'like', "%{$search}%")
-                  ->orWhere('plat_nomor', 'like', "%{$search}%");
-            });
-        }
-        
-        // Filter hanya kendaraan aktif
-        if ($request->filled('aktif_only') && $request->aktif_only == 'true') {
-            $query->where('status', true);
-        }
-        
-        $kendaraan = $query->orderBy('nama_kendaraan')->limit(20)->get();
-        
+        $aktifOnly = $request->input('aktif_only') === 'true';
+
         return response()->json([
             'success' => true,
-            'data' => $kendaraan
+            'data' => $this->kendaraanService->list($request->input('search'), $aktifOnly),
         ]);
     }
 
-    /**
-     * Validasi ID Supir unik (untuk AJAX validation)
-     */
     public function validateIdSupir(Request $request)
     {
         $request->validate([
-            'id_supir' => 'required|string|max:20'
+            'id_supir' => 'required|string|max:20',
         ]);
-        
-        $exists = Supir::where('id_supir', $request->id_supir)->exists();
-        
-        if ($exists) {
-            return response()->json([
-                'valid' => false,
-                'message' => 'ID Supir sudah digunakan'
-            ]);
-        }
-        
+
+        $exists = $this->supirService->isIdTaken($request->id_supir);
+
         return response()->json([
-            'valid' => true,
-            'message' => 'ID Supir tersedia'
+            'valid' => !$exists,
+            'message' => $exists ? 'ID Supir sudah digunakan' : 'ID Supir tersedia',
         ]);
     }
 
-    /**
-     * Validasi Plat Nomor unik (untuk AJAX validation)
-     */
     public function validatePlatNomor(Request $request)
     {
         $request->validate([
-            'plat_nomor' => 'required|string|max:20'
+            'plat_nomor' => 'required|string|max:20',
         ]);
-        
-        $query = Kendaraan::where('plat_nomor', $request->plat_nomor);
-        
-        // Exclude current record when editing
-        if ($request->filled('exclude_id')) {
-            $query->where('id_kendaraan', '!=', $request->exclude_id);
-        }
-        
-        $exists = $query->exists();
-        
-        if ($exists) {
+
+        $exists = $this->kendaraanService->isPlatNomorTaken($request->plat_nomor, $request->input('exclude_id'));
+
+        return response()->json([
+            'valid' => !$exists,
+            'message' => $exists ? 'Plat nomor sudah digunakan' : 'Plat nomor tersedia',
+        ]);
+    }
+
+    private function respondSuccess(Request $request, string $message, string $routeName, array $routeParams = [])
+    {
+        if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
-                'valid' => false,
-                'message' => 'Plat nomor sudah digunakan'
+                'success' => true,
+                'message' => $message,
             ]);
         }
-        
-        return response()->json([
-            'valid' => true,
-            'message' => 'Plat nomor tersedia'
-        ]);
+
+        return redirect()
+            ->route($routeName, $routeParams)
+            ->with('success', $message);
+    }
+
+    private function respondError(Request $request, string $message)
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+            ], 422);
+        }
+
+        return redirect()->back()
+            ->withInput()
+            ->withErrors(['error' => $message]);
     }
 }

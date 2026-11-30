@@ -1,0 +1,108 @@
+.checkbox-indicator {
+    transition: all 0.2s ease;
+    width: 20px;
+    height: 20px;
+    border: 2px solid #d1d5db;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.vehicle-card input:checked + div .checkbox-indicator {
+    background-color: #3b82f6;
+    border-color: #3b82f6;
+}
+
+.vehicle-card input:checked + div {
+    border-color: #3b82f6;
+    background-color: #eff6ff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+    transform: translateY(-2px);
+}
+
+.vehicle-card input:checked + div .font-semibold {
+    color: #1d4ed8;
+}
+
+.vehicle-card input:checked + div h4 {
+    color: #1e40af;
+}
+
+.selected-vehicle {
+    border-color: #3b82f6 !important;
+    background-color: #eff6ff !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15) !important;
+    transform: translateY(-2px);
+}
+
+.vehicle-card {
+    transition: all 0.3s ease;
+}
+
+.vehicle-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.filter-jenis.bg-blue-500 {
+    background-color: #3b82f6 !important;
+    color: white !important;
+}
+
+.filter-jenis.bg-blue-500:hover {
+    background-color: #2563eb !important;
+}
+
+.filter-jenis.bg-blue-500 i {
+    color: white !important;
+}
+
+@media (max-width: 768px) {
+    .grid-cols-3,
+    .grid-cols-2 {
+        grid-template-columns: 1fr;
+    }
+
+    #filter-container {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-bottom: 8px;
+    }
+
+    #filter-container button {
+        white-space: nowrap;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+    .grid-cols-3 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+#filter-container::-webkit-scrollbar {
+    height: 6px;
+}
+
+#filter-container::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+#filter-container::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+
+#filter-container::-webkit-scrollbar-thumb:hover {
+    background: #a1a1a1;
+}
+
+.filter-jenis {
+    transition: all 0.2s ease;
+}
+
+.kendaraan-item {
+    transition: opacity 0.3s ease, transform 0.3s ease, display 0.3s ease;
+}

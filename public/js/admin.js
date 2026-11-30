@@ -30,25 +30,7 @@ function confirmLogout() {
         
         window.addEventListener('resize', checkScreenSize);
         checkScreenSize();
-        
-        // Set active menu based on current URL
-        const currentPath = window.location.pathname;
-        const menuItems = {
-            '/admin/dashboard': 'dashboard',
-            '/admin/barang': 'data-barang',
-            '/admin/permintaan': 'permintaan',
-            '/admin/permintaan/riwayat': 'riwayat',
-            '/admin/laporan': 'laporan'
-        };
-        
-        const data = Alpine.$data(document.querySelector('[x-data]'));
-        for (const [path, menu] of Object.entries(menuItems)) {
-            if (currentPath.startsWith(path)) {
-                data.activeMenu = menu;
-                break;
-            }
-        }
-        
+
         // Close mobile sidebar when clicking outside
         document.addEventListener('click', function(event) {
             const data = Alpine.$data(document.querySelector('[x-data]'));

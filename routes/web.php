@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\PeminjamanAdminController;
 use App\Http\Controllers\Admin\RekapPeminjamanKendaraanController;
 use App\Http\Controllers\Admin\RoleManagementController;
 use App\Http\Controllers\Admin\KendaraanAdminController;
+use App\Http\Controllers\Admin\AdminAccountController;
 
 // ===== PUBLIC ROUTES (Tidak perlu login) =====
 Route::get('/', [HomeController::class, 'index'])
@@ -45,8 +46,7 @@ Route::prefix('permintaan')->group(function () {
     // Submit permintaan
     Route::post('/submit', [PermintaanController::class, 'submitPermintaan'])->name('permintaan.submit');
     
-    // Status dan Riwayat (public access)
-    Route::get('/status', [PermintaanController::class, 'statusPermintaan'])->name('permintaan.status');
+    // Riwayat (public access)
     Route::get('/riwayat', [PermintaanController::class, 'riwayatPermintaan'])->name('permintaan.riwayat');
     
     // Daftar Barang (public access)
@@ -127,10 +127,6 @@ Route::middleware('auth.check')->group(function () {
     
     // Untuk user yang sudah login, bisa akses permintaan dengan cara yang sama
     // (optional - jika ingin ada halaman khusus user yang login)
-    
-    // API untuk data status permintaan dengan filter dan pagination (khusus user login)
-    Route::get('/permintaan/status/data', [PermintaanController::class, 'getStatusData'])
-         ->name('permintaan.status.data');
     
     // Route halaman detail (optional - bisa dihapus atau dipertahankan untuk akses langsung)
     Route::get('/permintaan/detail/{kode_permintaan}', [PermintaanController::class, 'detailPermintaan'])->name('permintaan.detail');
@@ -249,4 +245,9 @@ Route::middleware(['auth.check', 'admin'])->prefix('admin')->name('admin.')->gro
     Route::get('/rekap-peminjaman-kendaraan/preview',
         [RekapPeminjamanKendaraanController::class, 'preview']
     )->name('rekap-peminjaman.preview');
+
+    // Admin Account & Password Management
+    Route::get('/akun', [AdminAccountController::class, 'index'])->name('akun.index');
+    Route::put('/akun/profile', [AdminAccountController::class, 'updateProfile'])->name('akun.update');
+    Route::put('/akun/password', [AdminAccountController::class, 'updatePassword'])->name('akun.password');
 }); 

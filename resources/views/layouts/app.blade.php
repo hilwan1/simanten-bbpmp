@@ -30,6 +30,7 @@
             font-family: 'Inter', sans-serif;
         }
     </style>
+    @stack('styles')
 </head>
 <body class="bg-gray-50">
     @include('partials.navbar')

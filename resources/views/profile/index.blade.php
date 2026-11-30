@@ -309,8 +309,8 @@
             </div>
         </div>
 
-        <!-- Three Feature Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <!-- Feature Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
             <!-- Riwayat Permintaan -->
             <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition duration-300 cursor-pointer"
             onclick="window.location.href='{{ route('permintaan.riwayat') }}'">
@@ -319,17 +319,6 @@
                         <i class="fas fa-archive text-blue-600 text-2xl"></i>
                     </div>
                     <h3 class="text-lg font-semibold text-gray-900">Riwayat Permintaan</h3>
-                </div>
-            </div>
-
-            <!-- Status Permintaan -->
-            <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition duration-300 cursor-pointer" 
-                onclick="window.location.href='{{ route('permintaan.status') }}'">
-                <div class="flex flex-col items-center text-center">
-                    <div class="w-16 h-16 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                        <i class="fas fa-desktop text-green-600 text-2xl"></i>
-                    </div>
-                    <h3 class="text-lg font-semibold text-gray-900">Status Permintaan</h3>
                 </div>
             </div>
 

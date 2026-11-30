@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Kategori;
 use App\Models\Barang;
+use App\Models\Kendaraan;
 use App\Models\Permintaan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,8 +15,8 @@ class AdminController extends Controller
     // Method untuk menampilkan dashboard admin
     public function dashboard(Request $request)
     {
-        // Middleware sudah menangani pengecekan admin
-        
+        $request->session()->forget('admin_public_view');
+
         // Ambil data admin dari session
         $adminData = [
             'name' => $request->session()->get('user_name'),
@@ -36,6 +37,7 @@ class AdminController extends Controller
         
         // AMBIL DATA STATISTIK BARU
         $countBarang = Barang::count();
+        $countKendaraan = Kendaraan::count();
         $countPermintaan = Permintaan::where('status', 'diproses')->count();
         $countSelesai = Permintaan::whereIn('status', ['diterima', 'ditolak', 'diinput'])->count();
         
@@ -204,6 +206,7 @@ class AdminController extends Controller
             'adminData', 
             'stats',
             'countBarang',
+            'countKendaraan',
             'countPermintaan',
             'countSelesai',
             'kategoriWithPercentage',
